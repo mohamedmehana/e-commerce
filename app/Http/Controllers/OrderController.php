@@ -12,22 +12,42 @@ class OrderController extends Controller
     // عرض كل الطلبات والمنتجات في لوحة تحكم الأدمن (الموحدة)
    public function index()
 {
-    // 1. جلب الطلبات (لجدول الطلبات)
-    $orders = Order::with('user')->latest()->get();
+    // Check if user is admin - show all orders
+    if (Auth::check() && Auth::user()->role === 'admin') {
+        // 1. جلب الطلبات (لجدول الطلبات) - Admin sees all orders
+        $orders = Order::with('user')->latest()->get();
+        
+        // 2. جلب المنتجات (عشان جدول قائمة المنتجات يظهر تاني)
+        $products = \App\Models\Product::latest()->get();
+
+        // 3. الإحصائيات (عشان الكاردز اللي فوق)
+        $totalRevenue = Order::sum('total_price');
+        $totalProducts = \App\Models\Product::count();
+
+        // أهم خطوة: نبعت $products و $orders مع بعض
+        return view('admin.orders.index', compact('orders', 'products', 'totalRevenue', 'totalProducts'));
+    }
     
-    // 2. جلب المنتجات (عشان جدول قائمة المنتجات يظهر تاني)
-    $products = \App\Models\Product::latest()->get();
-
-    // 3. الإحصائيات (عشان الكاردز اللي فوق)
-    $totalRevenue = Order::sum('total_price');
-    $totalProducts = \App\Models\Product::count();
-
-    // أهم خطوة: نبعت $products و $orders مع بعض
-    return view('admin.orders.index', compact('orders', 'products', 'totalRevenue', 'totalProducts'));
+    // For regular users, redirect to shop or show their own orders
+    // You can create a user orders view if needed
+    return redirect()->route('shop')->with('info', 'صفحة الطلبات المتاحة للأدمن فقط');
 }
 
     public function store(Request $request)
     {
+        // Admin restriction check - additional security layer
+        if (Auth::check() && Auth::user()->role === 'admin') {
+            abort(403, 'Admin users are not allowed to create orders.');
+        }
+
+        // Ensure user is authenticated
+        if (!Auth::check()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'يجب تسجيل الدخول لإنشاء طلب'
+            ], 401);
+        }
+
         try {
             // 1. التحقق من البيانات
             $validated = $request->validate([
@@ -38,9 +58,9 @@ class OrderController extends Controller
                 'items' => 'required|array',
             ]);
 
-            // 2. حفظ الطلب
+            // 2. حفظ الطلب مع المستخدم الحالي
             $order = Order::create([
-                'user_id' => Auth::id() ?? 1, // تأكد إن ID 1 موجود أو خليه null لو الـ database تسمح
+                'user_id' => Auth::id(), // Always use the authenticated user's ID
                 'city' => $request->city,
                 'street' => $request->street,
                 'details' => $request->details,
@@ -49,9 +69,17 @@ class OrderController extends Controller
                 'status' => 'pending'
             ]);
 
+            // Clear user's cart after successful order
+            $cartKey = 'cart_user_' . Auth::id();
+            if (isset($_COOKIE[$cartKey])) {
+                unset($_COOKIE[$cartKey]);
+                setcookie($cartKey, '', time() - 3600, '/');
+            }
+
             return response()->json([
                 'success' => true,
-                'message' => 'تم تسجيل الطلب بنجاح'
+                'message' => 'تم تسجيل الطلب بنجاح',
+                'order_id' => $order->id
             ], 201);
 
         } catch (\Exception $e) {

@@ -11,9 +11,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Global middleware for order creation restriction
+        $middleware->web(append: [
+            \App\Http\Middleware\RestrictOrderCreation::class,
+        ]);
+        
         // هنا بنعرف الـ "nickname" للميدل وير بتاعنا
         $middleware->alias([
             'is_admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'restrict.order.creation' => \App\Http\Middleware\RestrictOrderCreation::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

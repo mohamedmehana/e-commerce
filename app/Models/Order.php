@@ -10,7 +10,7 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'city', 'street', 'details', 'total_price', 'items', 'status'
+        'user_id', 'city', 'street', 'details', 'total_price', 'items', 'status', 'phone'
     ];
 
     // ✅ ضِف هذه العلاقة فوراً

@@ -8,9 +8,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'ELITE | المتجر الذكي')</title>
 
-    <link rel="icon" type="image/png" href="{{ asset('favicon-light.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('storage/favicon-light.png') }}">
 
-<link rel="icon" type="image/png" href="{{ asset('favicon-dark.png') }}" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/png" href="{{ asset('storage/favicon-dark.png') }}" media="(prefers-color-scheme: dark)">
     
     <title>@yield('title', 'ELITE | المتجر الذكي')</title>
 
@@ -110,7 +110,7 @@
                     </div>
                 </a>
 
-                @if(!request()->routeIs('login') && !request()->routeIs('register'))
+                @if(!request()->routeIs('login') && !request()->routeIs('register') && (!Auth::check() || Auth::user()->role !== 'admin'))
                     <div class="hidden md:flex items-center gap-10 font-bold text-[13px] text-gray-400 dark:text-gray-500">
                         <a href="{{ route('shop') }}" class="hover:text-indigo-600 dark:hover:text-white transition-colors relative group">
                             تسوّق الآن
@@ -133,12 +133,12 @@
                         </template>
                     </button>
 
-                    @if(!request()->routeIs('login') && !request()->routeIs('register'))
+                    @auth
                         <button @click="$dispatch('toggle-cart')" class="relative p-3.5 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-900 dark:text-white hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition shadow-sm group">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             <span x-text="cartCount" class="absolute -top-1 -right-1 bg-indigo-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900 shadow-md">0</span>
                         </button>
-                    @endif
+                    @endauth
 
                     @auth
                         <div class="relative" x-data="{ openUser: false }">
@@ -267,6 +267,20 @@
                     else document.documentElement.classList.remove('dark');
                 },
 
+                // Get user-specific cart key
+                getCartKey() {
+                    // Check if user is logged in
+                    @if(Auth::check())
+                        return 'cart_user_{{ Auth::id() }}';
+                    @else
+                        // Use a consistent guest cart key
+                        if (!this.guestCartKey) {
+                            this.guestCartKey = 'cart_guest_' + Math.random().toString(36).substr(2, 9);
+                        }
+                        return this.guestCartKey;
+                    @endif
+                },
+
                 toggleDarkMode() {
                     this.darkMode = !this.darkMode;
                     localStorage.setItem('theme', this.darkMode ? 'dark' : 'light');
@@ -275,7 +289,8 @@
                 },
 
                 updateCart() {
-                    const saved = localStorage.getItem('cart');
+                    const cartKey = this.getCartKey();
+                    const saved = localStorage.getItem(cartKey);
                     this.cartItems = saved ? JSON.parse(saved) : [];
                     this.calculateTotal();
                     this.cartCount = this.cartItems.length;
@@ -287,7 +302,8 @@
 
                 removeItem(index) {
                     this.cartItems.splice(index, 1);
-                    localStorage.setItem('cart', JSON.stringify(this.cartItems));
+                    const cartKey = this.getCartKey();
+                    localStorage.setItem(cartKey, JSON.stringify(this.cartItems));
                     this.updateCart();
                     
                     const Toast = Swal.mixin({
@@ -301,6 +317,15 @@
                         icon: 'info',
                         title: 'تمت إزالة المنتج من الحقيبة'
                     });
+                },
+
+                // Clear entire cart (used after successful order)
+                clearCart() {
+                    const cartKey = this.getCartKey();
+                    localStorage.removeItem(cartKey);
+                    this.cartItems = [];
+                    this.cartTotal = 0;
+                    this.cartCount = 0;
                 }
             }
         }

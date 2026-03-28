@@ -162,12 +162,34 @@ window.runAI = async function(input) {
 };
 
 function addToCart(product) {
+    // Check if user is authenticated, if not redirect to login
+    @if(!Auth::check())
+        Swal.fire({
+            icon: 'info',
+            title: 'تسجيل الدخول مطلوب',
+            text: 'يجب تسجيل الدخول أو إنشاء حساب لإضافة المنتجات إلى السلة',
+            showCancelButton: true,
+            confirmButtonText: 'تسجيل الدخول',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#4f46e5',
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = '{{ route("login") }}';
+            }
+        });
+        return;
+    @endif
+
     const root = Alpine.$data(document.getElementById('product-root'));
     const size = root.selectedSize;
     const color = root.selectedColor;
-    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+    
+    // Get user-specific cart key (only for authenticated users)
+    const cartKey = 'cart_user_{{ Auth::id() }}';
+    
+    let cart = JSON.parse(localStorage.getItem(cartKey)) || [];
     cart.push({ ...product, chosen_size: size, chosen_color: color, qty: 1 });
-    localStorage.setItem('cart', JSON.stringify(cart));
+    localStorage.setItem(cartKey, JSON.stringify(cart));
     window.dispatchEvent(new CustomEvent('refresh-cart'));
 
     Swal.fire({

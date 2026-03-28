@@ -28,9 +28,15 @@
             <p x-show="errors.street" x-text="errors.street" class="text-red-500 text-xs mt-1 font-bold"></p>
         </div>
     </div>
-    <div>
-        <textarea x-model="address.details" placeholder="تفاصيل إضافية (رقم الشقة / علامة مميزة)" class="w-full px-6 py-4 bg-gray-50 dark:bg-gray-800 border-none rounded-2xl font-bold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 h-32" :class="errors.details ? 'ring-2 ring-red-500' : ''"></textarea>
-        <p x-show="errors.details" x-text="errors.details" class="text-red-500 text-xs mt-1 font-bold"></p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+            <input type="tel" x-model="address.phone" placeholder="رقم الهاتف" class="w-full px-6 py-4 bg-gray-50 dark:bg-gray-800 border-none rounded-2xl font-bold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" :class="errors.phone ? 'ring-2 ring-red-500' : ''">
+            <p x-show="errors.phone" x-text="errors.phone" class="text-red-500 text-xs mt-1 font-bold"></p>
+        </div>
+        <div>
+            <textarea x-model="address.details" placeholder="تفاصيل إضافية (رقم الشقة / علامة مميزة)" class="w-full px-6 py-4 bg-gray-50 dark:bg-gray-800 border-none rounded-2xl font-bold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 h-14 resize-none" :class="errors.details ? 'ring-2 ring-red-500' : ''"></textarea>
+            <p x-show="errors.details" x-text="errors.details" class="text-red-500 text-xs mt-1 font-bold"></p>
+        </div>
     </div>
 </div>
 
@@ -108,9 +114,14 @@
 <script>
 function checkoutPage() {
     return {
-        cartItems: JSON.parse(localStorage.getItem('cart')) || [],
+        // Use user-specific cart key
+        @if(Auth::check())
+            cartItems: JSON.parse(localStorage.getItem('cart_user_{{ Auth::id() }}')) || [],
+        @else
+            cartItems: [],
+        @endif
         cartTotal: 0,
-        address: { city: '', street: '', details: '' },
+        address: { city: '', street: '', phone: '', details: '' },
         errors: {},
         loading: false,
         
@@ -121,13 +132,13 @@ function checkoutPage() {
             }
         },
 
-        // استبدل الـ submitOrder القديمة بهذا الكود المعدل:
         async submitOrder() {
             this.errors = {};
             this.loading = true;
 
             if(!this.address.city.trim()) this.errors.city = "المدينة مطلوبة لشحن طلبك";
             if(!this.address.street.trim()) this.errors.street = "برجاء كتابة اسم الشارع أو الحي";
+            if(!this.address.phone.trim()) this.errors.phone = "برجاء إدخال رقم الهاتف";
             if(!this.address.details.trim()) this.errors.details = "برجاء إضافة أي تفاصيل للوصول إليك";
 
             if(Object.keys(this.errors).length > 0) {
@@ -146,6 +157,7 @@ function checkoutPage() {
                     body: JSON.stringify({
                         city: this.address.city,
                         street: this.address.street,
+                        phone: this.address.phone,
                         details: this.address.details,
                         items: this.cartItems,
                         total_price: this.cartTotal
@@ -162,7 +174,9 @@ function checkoutPage() {
                         confirmButtonText: 'ممتاز',
                         customClass: { popup: 'rounded-[2rem] font-bold' }
                     }).then(() => {
-                        localStorage.removeItem('cart');
+                        @if(Auth::check())
+                            localStorage.removeItem('cart_user_{{ Auth::id() }}');
+                        @endif
                         window.location.href = '/'; 
                     });
                 } else {
